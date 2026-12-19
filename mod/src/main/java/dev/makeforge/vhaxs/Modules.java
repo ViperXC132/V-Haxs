@@ -20,7 +20,7 @@ import org.lwjgl.glfw.GLFW;
 import static dev.makeforge.vhaxs.Category.*;
 
 /** All built-in modules. "local" = refuses to run outside singleplayer (combat/movement exploits an anticheat would flag). */
-final class Modules {
+public final class Modules {
     private static Module m(Category c, String n, String d, boolean local, Consumer<MinecraftClient> tick) { return new Module(c, n, d, local, false, tick, null, null); }
     private static Module m(Category c, String n, String d, boolean local, Consumer<MinecraftClient> tick, Consumer<MinecraftClient> on, Consumer<MinecraftClient> off) { return new Module(c, n, d, local, false, tick, on, off); }
 
@@ -28,7 +28,7 @@ final class Modules {
     private static Module glowMod(String n, String d, Predicate<Entity> f) {
         return m(RENDER, n, d + " (client-side outline)", false, null);
     }
-    static boolean shouldGlow(Entity entity) {
+    public static boolean shouldGlow(Entity entity) {
         if (entity == null || entity == MinecraftClient.getInstance().player) return false;
         for (Module module : ModuleManager.ALL) {
             if (!module.isEnabled()) continue;
