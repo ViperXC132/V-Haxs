@@ -7,5 +7,6 @@
   "authors": ["MakeForge / PixelForge Studios"],
   "environment": "client",
   "entrypoints": { "client": ["dev.makeforge.vhaxs.HaxClient"] },
+  "mixins": ["vhaxs.mixins.json"],
   "depends": { "fabricloader": ">=0.16.0", "minecraft": "~1.21.11", "java": ">=21", "fabric-api": "*" }
 }
