@@ -25,8 +25,19 @@ final class Modules {
     private static Module m(Category c, String n, String d, boolean local, Consumer<MinecraftClient> tick, Consumer<MinecraftClient> on, Consumer<MinecraftClient> off) { return new Module(c, n, d, local, false, tick, on, off); }
 
     private static boolean moving(MinecraftClient mc) { var o = mc.options; return o.forwardKey.isPressed() || o.backKey.isPressed() || o.leftKey.isPressed() || o.rightKey.isPressed(); }
-    private static void glow(MinecraftClient mc, Predicate<Entity> f, boolean on) { if (mc.world == null) return; for (Entity e : mc.world.getEntities()) if (e != mc.player && f.test(e)) e.setGlowing(on); }
-    private static Module glowMod(String n, String d, Predicate<Entity> f) { return m(RENDER, n, d + " (client-render only; VulkanMod behaviour untested)", false, mc -> glow(mc, f, true), null, mc -> glow(mc, f, false)); }
+    private static Module glowMod(String n, String d, Predicate<Entity> f) {
+        return m(RENDER, n, d + " (client-side outline)", false, null);
+    }
+    static boolean shouldGlow(Entity entity) {
+        if (entity == null || entity == MinecraftClient.getInstance().player) return false;
+        for (Module module : ModuleManager.ALL) {
+            if (!module.isEnabled()) continue;
+            if (module.name.equals("MobGlow") && entity instanceof MobEntity) return true;
+            if (module.name.equals("PlayerGlow") && entity instanceof PlayerEntity) return true;
+            if (module.name.equals("ItemGlow") && entity instanceof ItemEntity) return true;
+        }
+        return false;
+    }
     private static void attack(MinecraftClient mc, Entity e) { mc.interactionManager.attackEntity(mc.player, e); mc.player.swingHand(Hand.MAIN_HAND); }
     private static Entity nearestMonster(MinecraftClient mc, double r) {
         Entity best = null; double bd = r * r;
