@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "vhaxs-hax",
+  "version": "1.0.0",
+  "name": "HAX",
+  "description": "V-HAXS client-side utility mod. Loaded only when Minecraft is started through the V-HAXS bootstrapper.",
+  "authors": ["MakeForge / PixelForge Studios"],
+  "environment": "client",
+  "entrypoints": { "client": ["dev.makeforge.vhaxs.HaxClient"] },
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "~1.21.11", "java": ">=21", "fabric-api": "*" }
+}

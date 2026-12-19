@@ -1,0 +1,94 @@
+<Window x:Class="VHaxs.Launcher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="V-HAXS" Width="1080" Height="700" MinWidth="920" MinHeight="580" Background="#0D0D11" Foreground="#E8E8EE"
+        FontFamily="Segoe UI" FontSize="13" WindowStartupLocation="CenterScreen">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#1E1E26"/><Setter Property="Foreground" Value="#E8E8EE"/>
+      <Setter Property="Padding" Value="14,8"/><Setter Property="Margin" Value="0,0,8,0"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" BorderBrush="#2A2A34" BorderThickness="1" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#DC143C"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="#DC143C"/><Setter Property="FontWeight" Value="Bold"/></Style>
+    <Style TargetType="TextBox"><Setter Property="Background" Value="#1A1A22"/><Setter Property="Foreground" Value="#E8E8EE"/><Setter Property="CaretBrush" Value="#DC143C"/><Setter Property="BorderBrush" Value="#2A2A34"/><Setter Property="Padding" Value="6"/><Setter Property="Margin" Value="0,2,0,10"/></Style>
+    <Style TargetType="ListBox"><Setter Property="Background" Value="#14141A"/><Setter Property="Foreground" Value="#E8E8EE"/><Setter Property="BorderBrush" Value="#2A2A34"/></Style>
+    <Style x:Key="Lbl" TargetType="TextBlock"><Setter Property="Foreground" Value="#8A8A99"/></Style>
+    <Style x:Key="H1" TargetType="TextBlock"><Setter Property="FontSize" Value="24"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Margin" Value="0,0,0,16"/></Style>
+    <DataTemplate x:Key="LineT"><TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontFamily="Consolas" TextWrapping="Wrap"/></DataTemplate>
+  </Window.Resources>
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <StackPanel Background="#101016" Grid.Column="0">
+      <TextBlock Text="V-HAXS" FontSize="26" FontWeight="Black" Foreground="#DC143C" Margin="20,24,0,0"/>
+      <TextBlock Text="Minecraft bootstrapper" Style="{StaticResource Lbl}" Margin="20,0,0,24"/>
+      <Button Tag="0" Click="Nav" Margin="12,4" HorizontalContentAlignment="Left">Dashboard</Button>
+      <Button Tag="1" Click="Nav" Margin="12,4">Console</Button>
+      <Button Tag="2" Click="Nav" Margin="12,4">Instance Manager</Button>
+      <Button Tag="3" Click="Nav" Margin="12,4">Settings</Button>
+      <Button Tag="4" Click="Nav" Margin="12,4">Process Monitor</Button>
+    </StackPanel>
+    <Grid Grid.Column="1" Margin="28">
+      <!-- Dashboard -->
+      <StackPanel x:Name="pg0">
+        <TextBlock Text="Dashboard" Style="{StaticResource H1}"/>
+        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+          <TextBlock Text="Selected instance" Style="{StaticResource Lbl}" Margin="0,4"/><TextBlock x:Name="dInst" Grid.Column="1" Margin="0,4" TextWrapping="Wrap"/>
+          <TextBlock Text="Minecraft version" Style="{StaticResource Lbl}" Grid.Row="1" Margin="0,4"/><TextBlock x:Name="dMc" Grid.Row="1" Grid.Column="1" Margin="0,4"/>
+          <TextBlock Text="Fabric status" Style="{StaticResource Lbl}" Grid.Row="2" Margin="0,4"/><TextBlock x:Name="dFabric" Grid.Row="2" Grid.Column="1" Margin="0,4"/>
+          <TextBlock Text="HAX version" Style="{StaticResource Lbl}" Grid.Row="3" Margin="0,4"/><TextBlock x:Name="dHax" Grid.Row="3" Grid.Column="1" Margin="0,4"/>
+          <TextBlock Text="Game status" Style="{StaticResource Lbl}" Grid.Row="4" Margin="0,4"/><TextBlock x:Name="dStatus" Grid.Row="4" Grid.Column="1" Margin="0,4" FontWeight="Bold"/>
+        </Grid>
+        <StackPanel Orientation="Horizontal" Margin="0,24,0,0">
+          <Button x:Name="btnLaunch" Style="{StaticResource Primary}" Click="Launch_Click" Padding="28,12" FontSize="15">Launch Minecraft</Button>
+          <Button x:Name="btnStop" Click="Stop_Click" Padding="20,12" IsEnabled="False">Stop</Button>
+        </StackPanel>
+        <TextBlock Text="Launches offline with the username from Settings. HAX is attached only for launches started here." Style="{StaticResource Lbl}" Margin="0,16,0,0" TextWrapping="Wrap"/>
+      </StackPanel>
+      <!-- Console -->
+      <Grid x:Name="pg1" Visibility="Collapsed"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <TextBlock Text="Console" Style="{StaticResource H1}"/>
+        <ListBox x:Name="lstLog" Grid.Row="1" ItemTemplate="{StaticResource LineT}"/>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,12,0,0">
+          <Button Click="CopyLog_Click">Copy</Button><Button Click="ClearLog_Click">Clear</Button>
+          <CheckBox x:Name="chkAuto" IsChecked="True" Content="Auto-scroll" Foreground="#E8E8EE" VerticalAlignment="Center" Margin="8,0"/>
+        </StackPanel></Grid>
+      <!-- Instance Manager -->
+      <Grid x:Name="pg2" Visibility="Collapsed"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <TextBlock Text="Instance Manager" Style="{StaticResource H1}"/>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8"><Button Click="Scan_Click">Detect instances</Button><Button Click="BrowseInst_Click">Browse instance folder...</Button><Button Click="BrowseRoot_Click">Browse game root...</Button><Button Style="{StaticResource Primary}" Click="Select_Click">Select</Button><Button Click="Check_Click">Check compatibility</Button></StackPanel>
+        <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition Width="260"/></Grid.ColumnDefinitions>
+          <ListBox x:Name="lstInst" SelectionChanged="Inst_Changed"/>
+          <ListBox x:Name="lstProf" Grid.Column="2"/></Grid>
+        <TextBlock Grid.Row="3" Margin="0,10,0,4" Style="{StaticResource Lbl}" x:Name="txtInspect" TextWrapping="Wrap" Text="Left: instances (folders with mods/). Right: Fabric version profiles found under the game root."/>
+        <ListBox x:Name="lstCompat" Grid.Row="4" ItemTemplate="{StaticResource LineT}"/></Grid>
+      <!-- Settings -->
+      <ScrollViewer x:Name="pg3" Visibility="Collapsed"><StackPanel MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Text="Settings" Style="{StaticResource H1}"/>
+        <TextBlock Text="Java path (blank = auto-detect)" Style="{StaticResource Lbl}"/><TextBox x:Name="sJava"/>
+        <TextBlock Text="RAM allocation (MB)" Style="{StaticResource Lbl}"/><TextBox x:Name="sRam"/>
+        <TextBlock Text="Game root (versions/, libraries/, assets/)" Style="{StaticResource Lbl}"/><TextBox x:Name="sRoot"/>
+        <TextBlock Text="Game directory (instance folder with mods/)" Style="{StaticResource Lbl}"/><TextBox x:Name="sInst"/>
+        <TextBlock Text="Fabric version profile id" Style="{StaticResource Lbl}"/><TextBox x:Name="sVer"/>
+        <TextBlock Text="Username (offline)" Style="{StaticResource Lbl}"/><TextBox x:Name="sUser"/>
+        <TextBlock Text="Extra launch arguments (JVM, space separated)" Style="{StaticResource Lbl}"/><TextBox x:Name="sArgs"/>
+        <TextBlock Text="HAX jar override (blank = hax\vhaxs-hax.jar next to the exe)" Style="{StaticResource Lbl}"/><TextBox x:Name="sHax"/>
+        <StackPanel Orientation="Horizontal"><Button Style="{StaticResource Primary}" Click="SaveSettings_Click">Save</Button><Button Click="ReloadSettings_Click">Reload</Button><Button Click="OpenCfg_Click">Open config folder</Button></StackPanel>
+      </StackPanel></ScrollViewer>
+      <!-- Process Monitor -->
+      <StackPanel x:Name="pg4" Visibility="Collapsed"><TextBlock Text="Process Monitor" Style="{StaticResource H1}"/>
+        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+          <TextBlock Text="PID" Style="{StaticResource Lbl}" Margin="0,4"/><TextBlock x:Name="mPid" Grid.Column="1" Margin="0,4"/>
+          <TextBlock Text="Memory (working set)" Style="{StaticResource Lbl}" Grid.Row="1" Margin="0,4"/><TextBlock x:Name="mMem" Grid.Row="1" Grid.Column="1" Margin="0,4"/>
+          <TextBlock Text="Runtime status" Style="{StaticResource Lbl}" Grid.Row="2" Margin="0,4"/><TextBlock x:Name="mRun" Grid.Row="2" Grid.Column="1" Margin="0,4"/>
+          <TextBlock Text="Exit code" Style="{StaticResource Lbl}" Grid.Row="3" Margin="0,4"/><TextBlock x:Name="mExit" Grid.Row="3" Grid.Column="1" Margin="0,4"/>
+          <TextBlock Text="Crash detection" Style="{StaticResource Lbl}" Grid.Row="4" Margin="0,4"/><TextBlock x:Name="mCrash" Grid.Row="4" Grid.Column="1" Margin="0,4" TextWrapping="Wrap"/>
+        </Grid></StackPanel>
+    </Grid>
+  </Grid>
+</Window>

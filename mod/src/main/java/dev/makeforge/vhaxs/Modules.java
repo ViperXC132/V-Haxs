@@ -1,0 +1,95 @@
+package dev.makeforge.vhaxs;
+import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.DeathScreen;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.entity.*;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.mob.Monster;
+import net.minecraft.entity.effect.*;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.*;
+import net.minecraft.util.math.*;
+import java.util.List;
+import java.util.function.*;
+import static dev.makeforge.vhaxs.Category.*;
+
+/** All built-in modules. "local" = refuses to run outside singleplayer. */
+final class Modules {
+    private static Module m(Category c, String n, String d, boolean local, Consumer<MinecraftClient> tick) { return new Module(c, n, d, local, false, tick, null, null); }
+    private static Module m(Category c, String n, String d, boolean local, Consumer<MinecraftClient> tick, Consumer<MinecraftClient> on, Consumer<MinecraftClient> off) { return new Module(c, n, d, local, false, tick, on, off); }
+
+    private static boolean moving(MinecraftClient mc) { var o = mc.options; return o.forwardKey.isPressed() || o.backKey.isPressed() || o.leftKey.isPressed() || o.rightKey.isPressed(); }
+    private static void glow(MinecraftClient mc, Predicate<Entity> f, boolean on) { if (mc.world == null) return; for (Entity e : mc.world.getEntities()) if (e != mc.player && f.test(e)) e.setGlowing(on); }
+    private static Module glowMod(String n, String d, Predicate<Entity> f) { return m(RENDER, n, d + " (experimental: uses vanilla outline pass, VulkanMod behaviour untested)", false, mc -> glow(mc, f, true), null, mc -> glow(mc, f, false)); }
+    private static void attack(MinecraftClient mc, Entity e) { mc.interactionManager.attackEntity(mc.player, e); mc.player.swingHand(Hand.MAIN_HAND); }
+    private static Entity nearestMonster(MinecraftClient mc, double r) {
+        Entity best = null; double bd = r * r;
+        for (Entity e : mc.world.getEntities()) if (e instanceof Monster && e instanceof LivingEntity le && le.isAlive()) { double d = mc.player.squaredDistanceTo(e); if (d < bd) { bd = d; best = e; } }
+        return best; }
+    private static int foodSlot(MinecraftClient mc) { for (int i = 0; i < 9; i++) if (mc.player.getInventory().getStack(i).get(DataComponentTypes.FOOD) != null) return i; return -1; }
+
+    private static boolean wasJump; private static boolean eating; private static int afk; private static boolean deathShown;
+
+    static void registerAll(List<Module> L) {
+        // ---- Combat (local-world only) ----
+        L.add(m(COMBAT, "KillAura", "Attacks nearest hostile mob in 4 blocks when attack cooldown is ready", true, mc -> {
+            if (mc.player.getAttackCooldownProgress(0.5f) < 0.95f) return; Entity t = nearestMonster(mc, 4.0); if (t != null) attack(mc, t); }));
+        L.add(m(COMBAT, "TriggerBot", "Attacks the entity under your crosshair when cooldown is ready", true, mc -> {
+            if (mc.player.getAttackCooldownProgress(0.5f) < 0.95f) return;
+            if (mc.crosshairTarget instanceof EntityHitResult r && r.getEntity() instanceof LivingEntity) attack(mc, r.getEntity()); }));
+        // ---- Movement ----
+        L.add(m(MOVEMENT, "Sprint", "Always sprint while moving forward", false, mc -> {
+            if (mc.options.forwardKey.isPressed() && !mc.player.horizontalCollision && !mc.player.isSneaking()) mc.player.setSprinting(true); }));
+        L.add(m(MOVEMENT, "Flight", "Creative-style flight via velocity (Jump up / Sneak down)", true, mc -> {
+            var o = mc.options; var p = mc.player; double yaw = Math.toRadians(p.getYaw());
+            double f = (o.forwardKey.isPressed() ? 1 : 0) - (o.backKey.isPressed() ? 1 : 0), s = (o.leftKey.isPressed() ? 1 : 0) - (o.rightKey.isPressed() ? 1 : 0);
+            double vy = o.jumpKey.isPressed() ? 0.4 : o.sneakKey.isPressed() ? -0.4 : 0;
+            p.setVelocity((-Math.sin(yaw) * f + Math.cos(yaw) * s) * 0.6, vy, (Math.cos(yaw) * f + Math.sin(yaw) * s) * 0.6); p.fallDistance = 0; }));
+        L.add(m(MOVEMENT, "Speed", "Boosts ground speed x1.5", true, mc -> {
+            if (mc.player.isOnGround() && moving(mc)) { Vec3d v = mc.player.getVelocity(); mc.player.setVelocity(v.x * 1.5, v.y, v.z * 1.5); } }));
+        L.add(m(MOVEMENT, "BunnyHop", "Auto-jump while moving", false, mc -> { if (mc.player.isOnGround() && moving(mc)) mc.player.jump(); }));
+        L.add(m(MOVEMENT, "HighJump", "Much higher jumps", true, mc -> {
+            if (mc.options.jumpKey.isPressed() && mc.player.isOnGround()) { Vec3d v = mc.player.getVelocity(); mc.player.setVelocity(v.x, 0.9, v.z); } }));
+        L.add(m(MOVEMENT, "Glide", "Slows your fall", false, mc -> { Vec3d v = mc.player.getVelocity(); if (!mc.player.isOnGround() && v.y < -0.1) mc.player.setVelocity(v.x, -0.1, v.z); }));
+        L.add(m(MOVEMENT, "AutoWalk", "Holds the forward key", false, mc -> mc.options.forwardKey.setPressed(true), null, mc -> mc.options.forwardKey.setPressed(false)));
+        L.add(m(MOVEMENT, "Sneak", "Holds the sneak key", false, mc -> mc.options.sneakKey.setPressed(true), null, mc -> mc.options.sneakKey.setPressed(false)));
+        L.add(m(MOVEMENT, "AirJump", "Jump again in mid-air", true, mc -> {
+            boolean j = mc.options.jumpKey.isPressed(); if (j && !wasJump && !mc.player.isOnGround()) { Vec3d v = mc.player.getVelocity(); mc.player.setVelocity(v.x, 0.42, v.z); } wasJump = j; }));
+        // ---- Render ----
+        L.add(m(RENDER, "Fullbright", "Client-side night vision effect", false,
+            mc -> mc.player.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 400, 0, false, false, false)), null,
+            mc -> { if (mc.player != null) mc.player.removeStatusEffect(StatusEffects.NIGHT_VISION); }));
+        L.add(glowMod("MobGlow", "Outline all mobs", e -> e instanceof MobEntity));
+        L.add(glowMod("PlayerGlow", "Outline other players", e -> e instanceof PlayerEntity));
+        L.add(glowMod("ItemGlow", "Outline dropped items", e -> e instanceof ItemEntity));
+        // ---- Player ----
+        L.add(m(PLAYER, "AutoRespawn", "Respawns instantly on the death screen", false, mc -> { if (mc.currentScreen instanceof DeathScreen) mc.player.requestRespawn(); }));
+        L.add(m(PLAYER, "AutoEat", "Eats food from the hotbar when hunger < 18", false, mc -> {
+            if (mc.currentScreen != null) return; int food = mc.player.getHungerManager().getFoodLevel();
+            if (food < 18 && !eating) { int s = foodSlot(mc); if (s >= 0) { mc.player.getInventory().setSelectedSlot(s); eating = true; } }
+            mc.options.useKey.setPressed(eating); if (eating && (food >= 20 || foodSlot(mc) < 0)) { eating = false; mc.options.useKey.setPressed(false); } },
+            null, mc -> { eating = false; mc.options.useKey.setPressed(false); }));
+        L.add(m(PLAYER, "AutoTool", "Selects the fastest hotbar tool for the block you mine", false, mc -> {
+            if (!mc.options.attackKey.isPressed() || !(mc.crosshairTarget instanceof BlockHitResult r) || r.getType() != HitResult.Type.BLOCK) return;
+            BlockState st = mc.world.getBlockState(r.getBlockPos()); int best = -1; float bs = 1f;
+            for (int i = 0; i < 9; i++) { ItemStack is = mc.player.getInventory().getStack(i); float sp = is.getMiningSpeedMultiplier(st); if (sp > bs) { bs = sp; best = i; } }
+            if (best >= 0) mc.player.getInventory().setSelectedSlot(best); }));
+        L.add(m(PLAYER, "AntiAFK", "Swings and jumps every 30s", false, mc -> { if (++afk >= 600) { afk = 0; mc.player.swingHand(Hand.MAIN_HAND); if (mc.player.isOnGround()) mc.player.jump(); } }));
+        // ---- World ----
+        L.add(m(WORLD, "Nuker", "Breaks one nearby block per tick within 4 blocks", true, mc -> {
+            BlockPos o = mc.player.getBlockPos();
+            for (BlockPos p : BlockPos.iterateOutwards(o, 4, 4, 4)) { BlockState s = mc.world.getBlockState(p);
+                if (s.isAir() || !s.getFluidState().isEmpty() || s.getHardness(mc.world, p) < 0) continue;
+                mc.interactionManager.updateBlockBreakingProgress(p, Direction.UP); mc.player.swingHand(Hand.MAIN_HAND); return; } }));
+        L.add(m(WORLD, "AutoMine", "Holds the attack key", false, mc -> mc.options.attackKey.setPressed(true), null, mc -> mc.options.attackKey.setPressed(false)));
+        L.add(m(WORLD, "ClearWeather", "Hides rain and thunder client-side", false, mc -> { mc.world.setRainGradient(0f); mc.world.setThunderGradient(0f); }));
+        // ---- Utility ----
+        L.add(m(UTILITY, "DeathCoords", "Prints your coordinates in chat when you die", false, mc -> {
+            boolean d = mc.currentScreen instanceof DeathScreen; if (d && !deathShown) Module.say(mc, "You died at " + mc.player.getBlockPos().toShortString()); deathShown = d; }));
+        L.add(new Module(UTILITY, "Panic", "Disables every module (click to run)", false, true, null, ModuleManager::disableAll, null));
+    }
+}
