@@ -32,7 +32,7 @@ final class Modules {
         return best; }
     private static int foodSlot(MinecraftClient mc) { for (int i = 0; i < 9; i++) if (mc.player.getInventory().getStack(i).get(DataComponentTypes.FOOD) != null) return i; return -1; }
     private static double armorScore(ItemStack s) { var a = s.get(DataComponentTypes.ATTRIBUTE_MODIFIERS); if (a == null) return -1; double v = 0;
-        for (var m : a.modifiers()) if (m.attribute().matchesKey(net.minecraft.entity.attribute.EntityAttributes.ARMOR)) v += m.modifier().value(); return v > 0 ? v : -1; }
+            for (var m : a.modifiers()) if (m.attribute().value() == net.minecraft.entity.attribute.EntityAttributes.ARMOR.value()) v += m.modifier().value(); return v > 0 ? v : -1; }
 
     // Adjustable values, changed live from the ClickGUI. Not persisted across restarts (yet).
     static double speedMult = 1.5, flightSpeed = 0.6, killAuraRange = 4.0;
@@ -93,9 +93,9 @@ final class Modules {
             var inv = mc.player.getInventory(); EquipmentSlot[] slots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
             for (EquipmentSlot slot : slots) {
                 ItemStack worn = mc.player.getEquippedStack(slot); double bestScore = armorScore(worn); int bestIdx = -1;
-                for (int i = 0; i < inv.size(); i++) { ItemStack cand = inv.getStack(i); if (!(cand.getItem() instanceof ArmorItem ai) || ai.getSlotType() != slot) continue;
+                      for (int i = 0; i < inv.size(); i++) { ItemStack cand = inv.getStack(i); var eq = cand.get(DataComponentTypes.EQUIPPABLE); if (eq == null || eq.slot() != slot) continue;
                     double sc = armorScore(cand); if (sc > bestScore) { bestScore = sc; bestIdx = i; } }
-                if (bestIdx >= 0) mc.interactionManager.clickSlot(mc.player.currentScreenHandle.syncId, bestIdx, 0, net.minecraft.screen.slot.SlotActionType.PICKUP, mc.player);
+                if (bestIdx >= 0) mc.interactionManager.clickSlot(mc.player.playerScreenHandle.syncId, bestIdx, 0, net.minecraft.screen.slot.SlotActionType.PICKUP, mc.player);
             } }));
         L.add(m(PLAYER, "AntiAFK", "Swings and jumps periodically", false, mc -> { if (++afk >= antiAfkInterval) { afk = 0; mc.player.swingHand(Hand.MAIN_HAND); if (mc.player.isOnGround()) mc.player.jump(); } })
             .withSettings(new Module.Setting("Interval (ticks)", 100, 2000, 100, true, () -> antiAfkInterval, v -> antiAfkInterval = (int) v)));
