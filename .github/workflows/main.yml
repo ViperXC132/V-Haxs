@@ -1,0 +1,61 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  mod:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Fetches current Loader / Yarn / Fabric API versions for 1.21.11 from Fabric's metadata
+      - name: Resolve Fabric versions
+        run: python3 scripts/resolve-versions.py
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Build HAX mod
+        run: gradle build --no-daemon
+        working-directory: mod
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hax-mod
+          path: mod/build/libs/vhaxs-hax-1.0.0.jar
+
+  launcher:
+    needs: mod
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish launcher
+        run: dotnet publish launcher/VHaxs.Launcher.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: hax-mod
+          path: out/hax
+
+      - name: Rename HAX jar
+        shell: pwsh
+        run: Rename-Item out/hax/vhaxs-hax-1.0.0.jar vhaxs-hax.jar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: V-HAXS-win64
+          path: out
