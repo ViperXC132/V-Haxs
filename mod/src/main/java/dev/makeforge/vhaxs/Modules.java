@@ -95,7 +95,7 @@ final class Modules {
                 ItemStack worn = mc.player.getEquippedStack(slot); double bestScore = armorScore(worn); int bestIdx = -1;
                       for (int i = 0; i < inv.size(); i++) { ItemStack cand = inv.getStack(i); var eq = cand.get(DataComponentTypes.EQUIPPABLE); if (eq == null || eq.slot() != slot) continue;
                     double sc = armorScore(cand); if (sc > bestScore) { bestScore = sc; bestIdx = i; } }
-                if (bestIdx >= 0) mc.interactionManager.clickSlot(mc.player.playerScreenHandle.syncId, bestIdx, 0, net.minecraft.screen.slot.SlotActionType.PICKUP, mc.player);
+                if (bestIdx >= 0) mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, bestIdx, 0, net.minecraft.screen.slot.SlotActionType.PICKUP, mc.player);
             } }));
         L.add(m(PLAYER, "AntiAFK", "Swings and jumps periodically", false, mc -> { if (++afk >= antiAfkInterval) { afk = 0; mc.player.swingHand(Hand.MAIN_HAND); if (mc.player.isOnGround()) mc.player.jump(); } })
             .withSettings(new Module.Setting("Interval (ticks)", 100, 2000, 100, true, () -> antiAfkInterval, v -> antiAfkInterval = (int) v)));
