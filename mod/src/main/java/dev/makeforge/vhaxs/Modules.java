@@ -1,6 +1,7 @@
 package dev.makeforge.vhaxs;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.gui.screen.DeathScreen;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.*;
@@ -38,7 +39,11 @@ final class Modules {
     // Adjustable values, changed live from the ClickGUI. Not persisted across restarts (yet).
     static double speedMult = 1.2, flightSpeed = 0.3, killAuraRange = 3.0;
     static int nukerRange = 2, autoEatThreshold = 16, antiAfkInterval = 900;
-    static int leftClickCps = 8, rightClickCps = 8;
+    static int leftClickCps = 8, rightClickCps = 8, zoomFov = 35;
+    private static Integer previousFov;
+    private static Boolean previousHud, previousEntityShadows;
+    private static Double previousFovEffects;
+    private static Boolean previousSmoothCamera;
 
     private static boolean wasJump; private static boolean eating; private static int afk; private static boolean deathShown;
     private static double leftClickAccumulator, rightClickAccumulator;
@@ -51,10 +56,10 @@ final class Modules {
         }
         if (left) {
             leftClickAccumulator += Math.max(1, Math.min(15, cps)) / 20.0;
-            while (leftClickAccumulator >= 1.0) { mc.doAttack(); leftClickAccumulator -= 1.0; }
+            while (leftClickAccumulator >= 1.0) { KeyBinding.onKeyPressed(mc.options.attackKey.getDefaultKey()); leftClickAccumulator -= 1.0; }
         } else {
             rightClickAccumulator += Math.max(1, Math.min(15, cps)) / 20.0;
-            while (rightClickAccumulator >= 1.0) { mc.doItemUse(); rightClickAccumulator -= 1.0; }
+            while (rightClickAccumulator >= 1.0) { KeyBinding.onKeyPressed(mc.options.useKey.getDefaultKey()); rightClickAccumulator -= 1.0; }
         }
     }
 
@@ -92,6 +97,25 @@ final class Modules {
         L.add(glowMod("MobGlow", "Outline all mobs", e -> e instanceof MobEntity));
         L.add(glowMod("PlayerGlow", "Outline other players", e -> e instanceof PlayerEntity));
         L.add(glowMod("ItemGlow", "Outline dropped items", e -> e instanceof ItemEntity));
+        L.add(m(RENDER, "Zoom", "Sets a lower field of view for a closer view", false,
+            mc -> { if (mc.options != null) mc.options.getFov().setValue(zoomFov); },
+            mc -> { previousFov = mc.options.getFov().getValue(); mc.options.getFov().setValue(zoomFov); },
+            mc -> { if (previousFov != null) mc.options.getFov().setValue(previousFov); })
+            .withSettings(new Module.Setting("FOV", 20, 70, 5, true, () -> zoomFov, v -> zoomFov = (int) v)));
+        L.add(m(RENDER, "HideHUD", "Hides the vanilla HUD; toggle off to restore it", false, null,
+            mc -> { previousHud = mc.options.hudHidden; mc.options.hudHidden = true; },
+            mc -> { if (previousHud != null) mc.options.hudHidden = previousHud; }));
+        L.add(m(RENDER, "NoEntityShadows", "Disables entity shadows client-side", false, null,
+            mc -> { previousEntityShadows = mc.options.getEntityShadows().getValue(); mc.options.getEntityShadows().setValue(false); },
+            mc -> { if (previousEntityShadows != null) mc.options.getEntityShadows().setValue(previousEntityShadows); }));
+        L.add(m(RENDER, "ReducedFOVEffects", "Reduces camera FOV distortion effects", false, null,
+            mc -> { previousFovEffects = mc.options.getFovEffectScale().getValue(); mc.options.getFovEffectScale().setValue(0.0); },
+            mc -> { if (previousFovEffects != null) mc.options.getFovEffectScale().setValue(previousFovEffects); }));
+        L.add(m(RENDER, "SmoothCamera", "Enables smooth camera movement", false, null,
+            mc -> { previousSmoothCamera = mc.options.smoothCameraEnabled; mc.options.smoothCameraEnabled = true; },
+            mc -> { if (previousSmoothCamera != null) mc.options.smoothCameraEnabled = previousSmoothCamera; }));
+        L.add(new Module(RENDER, "PerspectiveCycle", "Cycles first-person and third-person views once", false, true,
+            null, mc -> mc.options.setPerspective(mc.options.getPerspective().next()), null));
         // ---- Input ----
         L.add(m(COMBAT, "Left AutoClicker", "Repeats normal attack input while left mouse is held", false,
             mc -> autoClick(mc, GLFW.GLFW_MOUSE_BUTTON_LEFT, leftClickCps, true))
