@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(MinecraftClient.class)
 public interface MinecraftClientInvoker {
     @Invoker("doAttack")
-    void vhaxs$doAttack();
+    boolean vhaxs$doAttack();
 
     @Invoker("doItemUse")
     void vhaxs$doItemUse();
