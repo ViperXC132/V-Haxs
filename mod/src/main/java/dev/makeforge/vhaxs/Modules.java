@@ -1,7 +1,6 @@
 package dev.makeforge.vhaxs;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.gui.screen.DeathScreen;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.*;
@@ -17,6 +16,7 @@ import net.minecraft.util.math.*;
 import java.util.List;
 import java.util.function.*;
 import org.lwjgl.glfw.GLFW;
+import dev.makeforge.vhaxs.mixin.MinecraftClientInvoker;
 import static dev.makeforge.vhaxs.Category.*;
 
 /** All built-in modules. "local" = refuses to run outside singleplayer (combat/movement exploits an anticheat would flag). */
@@ -60,17 +60,17 @@ public final class Modules {
     private static double leftClickAccumulator, rightClickAccumulator;
 
     private static void autoClick(MinecraftClient mc, int button, int cps, boolean left) {
-        if (mc.player == null || mc.world == null || mc.currentScreen != null || mc.getWindow() == null) return;
+        if (mc.player == null || mc.world == null || mc.interactionManager == null || mc.currentScreen != null || mc.getWindow() == null) return;
         if (GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), button) != GLFW.GLFW_PRESS) {
             if (left) leftClickAccumulator = 0; else rightClickAccumulator = 0;
             return;
         }
         if (left) {
             leftClickAccumulator += Math.max(1, Math.min(15, cps)) / 20.0;
-            while (leftClickAccumulator >= 1.0) { KeyBinding.onKeyPressed(mc.options.attackKey.getDefaultKey()); leftClickAccumulator -= 1.0; }
+            while (leftClickAccumulator >= 1.0) { ((MinecraftClientInvoker) (Object) mc).vhaxs$doAttack(); leftClickAccumulator -= 1.0; }
         } else {
             rightClickAccumulator += Math.max(1, Math.min(15, cps)) / 20.0;
-            while (rightClickAccumulator >= 1.0) { KeyBinding.onKeyPressed(mc.options.useKey.getDefaultKey()); rightClickAccumulator -= 1.0; }
+            while (rightClickAccumulator >= 1.0) { ((MinecraftClientInvoker) (Object) mc).vhaxs$doItemUse(); rightClickAccumulator -= 1.0; }
         }
     }
 
@@ -148,13 +148,30 @@ public final class Modules {
             BlockState st = mc.world.getBlockState(r.getBlockPos()); int best = -1; float bs = 1f;
             for (int i = 0; i < 9; i++) { ItemStack is = mc.player.getInventory().getStack(i); float sp = is.getMiningSpeedMultiplier(st); if (sp > bs) { bs = sp; best = i; } }
             if (best >= 0) mc.player.getInventory().setSelectedSlot(best); }));
-        L.add(m(PLAYER, "AutoArmor", "Equips the highest-armor-value piece found in your inventory, each slot", false, mc -> {
-            var inv = mc.player.getInventory(); EquipmentSlot[] slots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+        L.add(m(PLAYER, "AutoArmor", "Equips one better armor piece using the correct player-inventory slot mapping", false, mc -> {
+            var inv = mc.player.getInventory();
+            if (!mc.player.currentScreenHandler.getCursorStack().isEmpty()) return;
+            EquipmentSlot[] slots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
             for (EquipmentSlot slot : slots) {
-                ItemStack worn = mc.player.getEquippedStack(slot); double bestScore = armorScore(worn); int bestIdx = -1;
-                      for (int i = 0; i < inv.size(); i++) { ItemStack cand = inv.getStack(i); var eq = cand.get(DataComponentTypes.EQUIPPABLE); if (eq == null || eq.slot() != slot) continue;
-                    double sc = armorScore(cand); if (sc > bestScore) { bestScore = sc; bestIdx = i; } }
-                if (bestIdx >= 0) mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, bestIdx, 0, net.minecraft.screen.slot.SlotActionType.PICKUP, mc.player);
+                ItemStack worn = mc.player.getEquippedStack(slot);
+                double bestScore = armorScore(worn);
+                int bestInvIdx = -1;
+                for (int i = 0; i < inv.size(); i++) {
+                    ItemStack candidate = inv.getStack(i);
+                    var equip = candidate.get(DataComponentTypes.EQUIPPABLE);
+                    if (equip == null || equip.slot() != slot) continue;
+                    double score = armorScore(candidate);
+                    if (score > bestScore) { bestScore = score; bestInvIdx = i; }
+                }
+                if (bestInvIdx >= 0) {
+                    int sourceSlot = bestInvIdx < 9 ? 36 + bestInvIdx : bestInvIdx;
+                    int armorSlot = 10 - slot.getEntitySlotId();
+                    int syncId = mc.player.currentScreenHandler.syncId;
+                    mc.interactionManager.clickSlot(syncId, sourceSlot, 0, net.minecraft.screen.slot.SlotActionType.PICKUP, mc.player);
+                    mc.interactionManager.clickSlot(syncId, armorSlot, 0, net.minecraft.screen.slot.SlotActionType.PICKUP, mc.player);
+                    mc.interactionManager.clickSlot(syncId, sourceSlot, 0, net.minecraft.screen.slot.SlotActionType.PICKUP, mc.player);
+                    return;
+                }
             } }));
         L.add(m(PLAYER, "AntiAFK", "Swings and jumps periodically", false, mc -> { if (++afk >= antiAfkInterval) { afk = 0; mc.player.swingHand(Hand.MAIN_HAND); if (mc.player.isOnGround()) mc.player.jump(); } })
             .withSettings(new Module.Setting("Interval (ticks)", 100, 2000, 100, true, () -> antiAfkInterval, v -> antiAfkInterval = (int) v)));
