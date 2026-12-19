@@ -15,6 +15,7 @@ import net.minecraft.util.hit.*;
 import net.minecraft.util.math.*;
 import java.util.List;
 import java.util.function.*;
+import org.lwjgl.glfw.GLFW;
 import static dev.makeforge.vhaxs.Category.*;
 
 /** All built-in modules. "local" = refuses to run outside singleplayer (combat/movement exploits an anticheat would flag). */
@@ -35,13 +36,30 @@ final class Modules {
             for (var m : a.modifiers()) if (m.attribute().value() == net.minecraft.entity.attribute.EntityAttributes.ARMOR.value()) v += m.modifier().value(); return v > 0 ? v : -1; }
 
     // Adjustable values, changed live from the ClickGUI. Not persisted across restarts (yet).
-    static double speedMult = 1.5, flightSpeed = 0.6, killAuraRange = 4.0;
-    static int nukerRange = 4, autoEatThreshold = 18, antiAfkInterval = 600;
+    static double speedMult = 1.2, flightSpeed = 0.3, killAuraRange = 3.0;
+    static int nukerRange = 2, autoEatThreshold = 16, antiAfkInterval = 900;
+    static int leftClickCps = 8, rightClickCps = 8;
 
     private static boolean wasJump; private static boolean eating; private static int afk; private static boolean deathShown;
+    private static double leftClickAccumulator, rightClickAccumulator;
+
+    private static void autoClick(MinecraftClient mc, int button, int cps, boolean left) {
+        if (mc.player == null || mc.world == null || mc.currentScreen != null || mc.getWindow() == null) return;
+        if (GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), button) != GLFW.GLFW_PRESS) {
+            if (left) leftClickAccumulator = 0; else rightClickAccumulator = 0;
+            return;
+        }
+        if (left) {
+            leftClickAccumulator += Math.max(1, Math.min(15, cps)) / 20.0;
+            while (leftClickAccumulator >= 1.0) { mc.doAttack(); leftClickAccumulator -= 1.0; }
+        } else {
+            rightClickAccumulator += Math.max(1, Math.min(15, cps)) / 20.0;
+            while (rightClickAccumulator >= 1.0) { mc.doItemUse(); rightClickAccumulator -= 1.0; }
+        }
+    }
 
     static void registerAll(List<Module> L) {
-        // ---- Combat (local-world only: these are the kind of thing anticheat flags) ----
+        // ---- Combat (singleplayer-only automation) ----
         L.add(m(COMBAT, "KillAura", "Attacks nearest hostile mob within range when attack cooldown is ready", true, mc -> {
             if (mc.player.getAttackCooldownProgress(0.5f) < 0.95f) return; Entity t = nearestMonster(mc, killAuraRange); if (t != null) attack(mc, t); })
             .withSettings(new Module.Setting("Range", 2, 6, 0.5, false, () -> killAuraRange, v -> killAuraRange = v)));
@@ -68,13 +86,19 @@ final class Modules {
         L.add(m(MOVEMENT, "Sneak", "Holds the sneak key", false, mc -> mc.options.sneakKey.setPressed(true), null, mc -> mc.options.sneakKey.setPressed(false)));
         L.add(m(MOVEMENT, "AirJump", "Jump again in mid-air", true, mc -> {
             boolean j = mc.options.jumpKey.isPressed(); if (j && !wasJump && !mc.player.isOnGround()) { Vec3d v = mc.player.getVelocity(); mc.player.setVelocity(v.x, 0.42, v.z); } wasJump = j; }));
-        // ---- Render (client-side only, safe on servers) ----
-        L.add(m(RENDER, "Fullbright", "Client-side night vision effect", false,
-            mc -> mc.player.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 400, 0, false, false, false)), null,
-            mc -> { if (mc.player != null) mc.player.removeStatusEffect(StatusEffects.NIGHT_VISION); }));
+        // ---- Render (client-side only) ----
+        L.add(m(RENDER, "Fullbright", "Client gamma brightness (no potion effect)", false,
+            null, mc -> { if (mc.options != null) mc.options.getGamma().setValue(1.0); }, null));
         L.add(glowMod("MobGlow", "Outline all mobs", e -> e instanceof MobEntity));
         L.add(glowMod("PlayerGlow", "Outline other players", e -> e instanceof PlayerEntity));
         L.add(glowMod("ItemGlow", "Outline dropped items", e -> e instanceof ItemEntity));
+        // ---- Input ----
+        L.add(m(COMBAT, "Left AutoClicker", "Repeats normal attack input while left mouse is held", false,
+            mc -> autoClick(mc, GLFW.GLFW_MOUSE_BUTTON_LEFT, leftClickCps, true))
+            .withSettings(new Module.Setting("CPS", 1, 15, 1, true, () -> leftClickCps, v -> leftClickCps = (int) v)));
+        L.add(m(COMBAT, "Right AutoClicker", "Repeats normal use-item input while right mouse is held", false,
+            mc -> autoClick(mc, GLFW.GLFW_MOUSE_BUTTON_RIGHT, rightClickCps, false))
+            .withSettings(new Module.Setting("CPS", 1, 15, 1, true, () -> rightClickCps, v -> rightClickCps = (int) v)));
         // ---- Player ----
         L.add(m(PLAYER, "AutoRespawn", "Respawns instantly on the death screen", false, mc -> { if (mc.currentScreen instanceof DeathScreen) mc.player.requestRespawn(); }));
         L.add(m(PLAYER, "AutoEat", "Eats food from the hotbar when hunger is below the threshold", false, mc -> {
